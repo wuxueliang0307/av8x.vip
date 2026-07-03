@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php

@@ -1,0 +1,21 @@
+{
+  "name": "av8x",
+  "short_name": "av8x",
+  "start_url": "/home.php",
+  "display": "standalone",
+  "background_color": "#0f0f13",
+  "theme_color": "#f59e0b",
+  "description": "av8x 视频站",
+  "icons": [
+    {
+      "src": "/assets/pwa_icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/pwa_icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

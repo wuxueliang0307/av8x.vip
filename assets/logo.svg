@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80" width="400" height="80">
+  <defs>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="40%" stop-color="#EA4335"/>
+      <stop offset="80%" stop-color="#FBBC05"/>
+      <stop offset="100%" stop-color="#34A853"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff4081"/>
+      <stop offset="100%" stop-color="#ff80ab"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- 主字标 av8x -->
+  <text x="10" y="55" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="48" fill="url(#g2)">av8x</text>
+  
+  <!-- Video 字幕 -->
+  <text x="165" y="55" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="18" fill="url(#pink)">video</text>
+  
+  <!-- 播放按钮 -->
+  <circle cx="270" cy="35" r="18" fill="#EA4335" />
+  <polygon points="265,25 265,45 280,35" fill="white" />
+</svg>

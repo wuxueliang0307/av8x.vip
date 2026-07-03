@@ -1,0 +1,215 @@
+<?php
+session_start();
+require_once 'config.php';
+$page_title = '视频列表 - AVSVA';
+require_once __DIR__ . '/inc/front_header.php';
+
+// 获取所有分类
+$categories = $pdo->query("SELECT * FROM categories WHERE category_type='video' ORDER BY sort ASC")->fetchAll();
+
+// 获取所有主题
+$themeList = $pdo->query("SELECT name FROM themes WHERE status=1 ORDER BY sort, id")->fetchAll(PDO::FETCH_COLUMN);
+
+// 获取原生广告（用于插入列表）
+$nativeAds = $pdo->query("SELECT * FROM ads WHERE type='native' AND status=1 ORDER BY sort ASC")->fetchAll();
+
+// 获取当前激活的 tab
+$activeTab = trim($_GET['tab'] ?? 'category'); // category | theme
+$activeKey = intval($_GET['key'] ?? 0);         // 分类ID 或 主题名索引
+
+// 按分类分组查询视频（每个分类最多取12个）
+$videosByCategory = [];
+foreach ($categories as $cat) {
+    $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, c.name as cat_name 
+                           FROM videos v 
+                           LEFT JOIN categories c ON v.cid = c.id 
+                           WHERE v.cid = ? 
+                           ORDER BY v.id DESC 
+                           LIMIT 12");
+    $stmt->execute([$cat['id']]);
+    $videos = $stmt->fetchAll();
+    if (!empty($videos)) {
+        $videosByCategory[$cat['id']] = [
+            'name' => $cat['name'],
+            'videos' => $videos
+        ];
+    }
+}
+
+// 按主题分组查询视频（每个主题最多取12个）
+$videosByTheme = [];
+foreach ($themeList as $theme) {
+    $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, c.name as cat_name 
+                           FROM videos v 
+                           LEFT JOIN categories c ON v.cid = c.id 
+                           WHERE FIND_IN_SET(?, v.theme) 
+                           ORDER BY v.id DESC 
+                           LIMIT 12");
+    $stmt->execute([$theme]);
+    $videos = $stmt->fetchAll();
+    if (!empty($videos)) {
+        $videosByTheme[] = [
+            'name' => $theme,
+            'videos' => $videos
+        ];
+    }
+}
+?>
+<style>
+.video-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.video-card { background: #1a1a24; border: 1px solid #2a2a35; border-radius: 10px; overflow: hidden; transition: transform 0.2s; text-decoration: none; color: #e0e0e0; }
+.video-card:hover { transform: translateY(-3px); border-color: #3b82f6; }
+.video-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
+.video-card .card-body { padding: 10px; }
+.video-card .card-actress { color: #f59e0b; font-size: 0.7rem; font-weight: 700; margin-bottom: 2px; }
+.video-card .card-title { font-size: 0.85rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.video-card .card-meta { color: #64748b; font-size: 0.7rem; margin-top: 6px; }
+.tab-nav { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid #1e293b; }
+.tab-nav a { padding: 10px 24px; color: #94a3b8; text-decoration: none; font-size: 0.95rem; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: 0.2s; }
+.tab-nav a:hover { color: #e5e7eb; }
+.tab-nav a.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+.category-section { margin-bottom: 36px; }
+.category-title { font-size: 1.3rem; font-weight: 700; color: #e5e7eb; margin-bottom: 14px; padding-left: 12px; border-left: 4px solid #3b82f6; }
+.category-title small { font-size: 0.8rem; color: #64748b; font-weight: 400; margin-left: 8px; }
+.category-more { display: inline-block; margin-top: 8px; color: #3b82f6; font-size: 0.85rem; text-decoration: none; }
+.category-more:hover { text-decoration: underline; }
+
+/* 原生广告卡片（与视频卡片样式一致） */
+.native-ad-card {
+    background: #1a1a24;
+    border: 1px solid #2a2a35;
+    border-radius: 10px;
+    overflow: hidden;
+    text-decoration: none;
+    color: #e0e0e0;
+    transition: transform 0.2s;
+    position: relative;
+}
+.native-ad-card:hover {
+    transform: translateY(-3px);
+    border-color: #f59e0b;
+}
+.native-ad-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
+.native-ad-card .card-body { padding: 10px; }
+.native-ad-card .ad-label {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(0,0,0,0.7);
+    color: #f59e0b;
+    font-size: 0.6rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: 600;
+}
+.native-ad-card .ad-title { font-size: 0.85rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.native-ad-card .ad-meta { color: #64748b; font-size: 0.7rem; margin-top: 6px; }
+
+@media (max-width: 1024px) { .video-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 768px) { .video-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .video-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="container mx-auto px-4 py-4">
+    <h2 class="text-2xl font-bold mb-4" style="color:#e5e7eb;">🎬 视频列表</h2>
+    
+    <!-- Tab 切换 -->
+    <div class="tab-nav">
+        <a href="?tab=category" class="<?= $activeTab == 'category' ? 'active' : '' ?>">📂 按分类浏览</a>
+        <a href="?tab=theme" class="<?= $activeTab == 'theme' ? 'active' : '' ?>">🎯 按主题浏览</a>
+    </div>
+
+    <?php if ($activeTab == 'theme'): ?>
+    <!-- ========== 按主题展示 ========== -->
+    <?php foreach ($videosByTheme as $group): ?>
+    <div class="category-section">
+        <div class="category-title">🎯 <?= htmlspecialchars($group['name']) ?> <small>(<?= count($group['videos']) ?> 部)</small></div>
+        <div class="video-grid">
+            <?php 
+            $i = 0;
+            foreach ($group['videos'] as $v): 
+                // 每6个视频插入一条原生广告（从第6个开始）
+                if ($i > 0 && $i % 6 == 0 && !empty($nativeAds)) {
+                    $ad = $nativeAds[array_rand($nativeAds)];
+                    ?>
+                    <a href="adclick.php?id=<?= $ad['id'] ?>&url=<?= urlencode($ad['link_url']) ?>" target="_blank" class="native-ad-card">
+                        <?php if (!empty($ad['image_url'])): ?>
+                        <img src="<?= htmlspecialchars($ad['image_url']) ?>" alt="<?= htmlspecialchars($ad['title']) ?>" loading="lazy">
+                        <?php else: ?>
+                        <div style="background:#2a2a35;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:0.8rem;">无图片</div>
+                        <?php endif; ?>
+                        <div class="card-body">
+                            <div class="ad-title"><?= htmlspecialchars($ad['title']) ?></div>
+                            <div class="ad-meta">📢 广告</div>
+                        </div>
+                        <div class="ad-label">广告</div>
+                    </a>
+                    <?php
+                }
+                $i++;
+            ?>
+            <a href="video.php?id=<?= $v['id'] ?>" class="video-card">
+                <img src="<?= htmlspecialchars($v['cover'] ?: '/uploads/default_cover.png') ?>" alt="<?= htmlspecialchars($v['title']) ?>" loading="lazy">
+                <div class="card-body">
+                    <?php if (!empty($v['actress'])): ?>
+                    <div class="card-actress"><?= htmlspecialchars($v['actress']) ?></div>
+                    <?php endif; ?>
+                    <div class="card-title"><?= htmlspecialchars($v['title']) ?></div>
+                    <div class="card-meta">👁️ <?= number_format($v['views']) ?> · <?= htmlspecialchars($v['cat_name'] ?? '') ?></div>
+                </div>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <a href="videos_card.php?tab=tag&tag=<?= urlencode($group['name']) ?>" class="category-more">查看全部 <?= htmlspecialchars($group['name']) ?> 主题视频 →</a>
+    </div>
+    <?php endforeach; ?>
+
+    <?php else: ?>
+    <!-- ========== 按分类展示 ========== -->
+    <?php foreach ($videosByCategory as $catId => $group): ?>
+    <div class="category-section">
+        <div class="category-title">📂 <?= htmlspecialchars($group['name']) ?> <small>(<?= count($group['videos']) ?> 部)</small></div>
+        <div class="video-grid">
+            <?php 
+            $i = 0;
+            foreach ($group['videos'] as $v): 
+                // 每6个视频插入一条原生广告
+                if ($i > 0 && $i % 6 == 0 && !empty($nativeAds)) {
+                    $ad = $nativeAds[array_rand($nativeAds)];
+                    ?>
+                    <a href="adclick.php?id=<?= $ad['id'] ?>&url=<?= urlencode($ad['link_url']) ?>" target="_blank" class="native-ad-card">
+                        <?php if (!empty($ad['image_url'])): ?>
+                        <img src="<?= htmlspecialchars($ad['image_url']) ?>" alt="<?= htmlspecialchars($ad['title']) ?>" loading="lazy">
+                        <?php else: ?>
+                        <div style="background:#2a2a35;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:0.8rem;">无图片</div>
+                        <?php endif; ?>
+                        <div class="card-body">
+                            <div class="ad-title"><?= htmlspecialchars($ad['title']) ?></div>
+                            <div class="ad-meta">📢 广告</div>
+                        </div>
+                        <div class="ad-label">广告</div>
+                    </a>
+                    <?php
+                }
+                $i++;
+            ?>
+            <a href="video.php?id=<?= $v['id'] ?>" class="video-card">
+                <img src="<?= htmlspecialchars($v['cover'] ?: '/uploads/default_cover.png') ?>" alt="<?= htmlspecialchars($v['title']) ?>" loading="lazy">
+                <div class="card-body">
+                    <?php if (!empty($v['actress'])): ?>
+                    <div class="card-actress"><?= htmlspecialchars($v['actress']) ?></div>
+                    <?php endif; ?>
+                    <div class="card-title"><?= htmlspecialchars($v['title']) ?></div>
+                    <div class="card-meta">👁️ <?= number_format($v['views']) ?> · <?= htmlspecialchars($v['cat_name'] ?? '') ?></div>
+                </div>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <a href="videos_card.php?tab=category&cid=<?= $catId ?>" class="category-more">查看全部 <?= htmlspecialchars($group['name']) ?> →</a>
+    </div>
+    <?php endforeach; ?>
+    <?php endif; ?>
+</div>
+
+<?php require_once __DIR__ . '/inc/popup_ad.php'; ?>
+<?php require_once __DIR__ . '/inc/front_footer.php'; ?>
