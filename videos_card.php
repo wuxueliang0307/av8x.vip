@@ -5,8 +5,11 @@ logVisit();
 
 $tab = $_GET['tab'] ?? 'category'; // category 或 tag
 $page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
-$perPage = 24;
-$offset = ($page - 1) * $perPage;
+$perPage = 24;                     // 每页卡片总数（含广告）
+$videoPerPage = $perPage - 1;      // 实际取视频数（广告占1位）
+$offset = ($page - 1) * $videoPerPage;
+
+$cid = isset($_GET['cid']) ? intval($_GET['cid']) : 0;
 
 // 获取所有视频分类
 $categories = $pdo->query("SELECT * FROM categories WHERE category_type = 'video' ORDER BY sort ASC")->fetchAll();
@@ -23,34 +26,66 @@ foreach ($themeRows as $row) {
 }
 arsort($themes);
 
-// 分类列表
+// ========== 分类处理 ==========
 if ($tab === 'category') {
-    $categoryData = [];
-    foreach ($categories as $cat) {
-        $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, v.cid, c.name as cat_name FROM videos v LEFT JOIN categories c ON v.cid = c.id WHERE v.cid = ? ORDER BY v.id DESC LIMIT ? OFFSET ?");
-        $stmt->execute([$cat['id'], $perPage, $offset]);
-        $videos = $stmt->fetchAll();
+    // 情况1：未指定 cid → 预览模式，每个分类显示 5 个视频 + 1 个广告
+    if ($cid === 0) {
+        $categoryData = [];
+        foreach ($categories as $cat) {
+            $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, v.cid, c.name as cat_name FROM videos v LEFT JOIN categories c ON v.cid = c.id WHERE v.cid = ? ORDER BY v.id DESC LIMIT 5");
+            $stmt->execute([$cat['id']]);
+            $videos = $stmt->fetchAll();
+            if (!empty($videos)) {
+                $categoryData[$cat['id']] = [
+                    'name' => $cat['name'],
+                    'videos' => $videos,
+                    'total' => count($videos),
+                ];
+            }
+        }
+    }
+    // 情况2：指定了 cid → 分页详情，每页 23 个视频 + 1 个广告
+    else {
+        // 检查分类是否存在
+        $catName = '';
+        foreach ($categories as $cat) {
+            if ($cat['id'] == $cid) {
+                $catName = $cat['name'];
+                break;
+            }
+        }
+        if ($catName === '') {
+            header('Location: videos_card.php?tab=category');
+            exit;
+        }
+
         $totalStmt = $pdo->prepare("SELECT COUNT(*) FROM videos WHERE cid = ?");
-        $totalStmt->execute([$cat['id']]);
+        $totalStmt->execute([$cid]);
         $totalVideos = $totalStmt->fetchColumn();
-        $totalPages = ceil($totalVideos / $perPage);
-        if (!empty($videos)) {
-            $categoryData[$cat['id']] = [
-                'name' => $cat['name'],
+        $totalPages = ceil($totalVideos / $videoPerPage);
+
+        $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, v.cid, c.name as cat_name FROM videos v LEFT JOIN categories c ON v.cid = c.id WHERE v.cid = ? ORDER BY v.id DESC LIMIT ? OFFSET ?");
+        $stmt->execute([$cid, $videoPerPage, $offset]);
+        $videos = $stmt->fetchAll();
+
+        $categoryData = [
+            $cid => [
+                'name' => $catName,
                 'videos' => $videos,
                 'total' => $totalVideos,
                 'page' => $page,
                 'totalPages' => $totalPages,
-            ];
-        }
+            ]
+        ];
     }
 }
 
-// 标签/主题列表
+// ========== 标签/主题处理 ==========
 $tagData = [];
 if ($tab === 'tag') {
     $tagName = $_GET['tag'] ?? '';
     if ($tagName !== '') {
+        $offset = ($page - 1) * $perPage;
         $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.actress, v.cid, c.name as cat_name FROM videos v LEFT JOIN categories c ON v.cid = c.id WHERE v.theme LIKE ? ORDER BY v.id DESC LIMIT ? OFFSET ?");
         $stmt->execute(['%' . $tagName . '%', $perPage, $offset]);
         $videos = $stmt->fetchAll();
@@ -74,13 +109,14 @@ require_once __DIR__ . '/inc/front_header.php';
 
 <style>
 .video-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
-.video-card { background: #1a1a24; border: 1px solid #2a2a35; border-radius: 10px; overflow: hidden; transition: transform 0.2s; text-decoration: none; color: #e0e0e0; }
-.video-card:hover { transform: translateY(-3px); border-color: #3b82f6; }
-.video-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
-.video-card .card-body { padding: 10px; }
+.video-card, .ad-card { background: #1a1a24; border: 1px solid #2a2a35; border-radius: 10px; overflow: hidden; transition: transform 0.2s; text-decoration: none; color: #e0e0e0; }
+.video-card:hover, .ad-card:hover { transform: translateY(-3px); border-color: #3b82f6; }
+.video-card img, .ad-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
+.video-card .card-body, .ad-card .card-body { padding: 10px; }
 .video-card .card-actress { color: #f59e0b; font-size: 0.7rem; font-weight: 700; margin-bottom: 2px; }
-.video-card .card-title { font-size: 0.85rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.video-card .card-meta { color: #64748b; font-size: 0.7rem; margin-top: 6px; }
+.video-card .card-title, .ad-card .card-title { font-size: 0.85rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.video-card .card-meta, .ad-card .card-meta { color: #64748b; font-size: 0.7rem; margin-top: 6px; }
+.ad-card .ad-badge { position: absolute; top: 0.25rem; right: 0.25rem; background: #1e293b; color: #94a3b8; font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 0.3rem; }
 .tab-nav { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid #1e293b; }
 .tab-nav a { padding: 10px 24px; color: #94a3b8; text-decoration: none; font-size: 0.95rem; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: 0.2s; }
 .tab-nav a:hover { color: #e5e7eb; }
@@ -108,11 +144,28 @@ require_once __DIR__ . '/inc/front_header.php';
     </div>
 
     <?php if ($tab === 'category'): ?>
-        <?php foreach ($categoryData as $cid => $cat): ?>
+        <?php foreach ($categoryData as $catId => $cat): ?>
             <div class="category-section">
-                <div class="category-title">📂 <?= htmlspecialchars($cat['name']) ?> <small>(共 <?= $cat['total'] ?> 部)</small></div>
+                <div class="category-title">
+                    📂 <?= htmlspecialchars($cat['name']) ?>
+                    <?php if (isset($cat['total'])): ?>
+                        <small>(共 <?= $cat['total'] ?> 部)</small>
+                    <?php endif; ?>
+                </div>
                 <div class="video-grid">
-                    <?php foreach ($cat['videos'] as $v): ?>
+                    <?php
+                    $index = 0;
+                    foreach ($cat['videos'] as $v):
+                        // 第二位插入广告（预览模式与分页模式统一）
+                        if ($index === 1): ?>
+                            <a href="/vip.php" target="_blank" class="ad-card" style="position:relative;">
+                                <img src="/uploads/ads/native_ad_1.gif" alt="广告" loading="lazy">
+                                <span class="ad-badge">广告</span>
+                                <div class="card-body">
+                                    <span class="card-title" style="color:#f59e0b;">🔥 点击解锁独家内容</span>
+                                </div>
+                            </a>
+                        <?php endif; ?>
                         <a href="video.php?id=<?= $v['id'] ?>" class="video-card">
                             <img src="<?= htmlspecialchars($v['cover'] ?: '/uploads/default_cover.png') ?>" alt="<?= htmlspecialchars($v['title']) ?>" loading="lazy">
                             <div class="card-body">
@@ -123,9 +176,12 @@ require_once __DIR__ . '/inc/front_header.php';
                                 <div class="card-meta">👁️ <?= number_format($v['views']) ?> · <?= htmlspecialchars($v['cat_name'] ?? '') ?></div>
                             </div>
                         </a>
-                    <?php endforeach; ?>
+                    <?php $index++; endforeach; ?>
                 </div>
-                <?php if ($cat['totalPages'] > 1): ?>
+
+                <?php if ($cid === 0): // 预览模式：显示更多链接 ?>
+                    <a href="?tab=category&cid=<?= $catId ?>" class="category-more">更多 <?= htmlspecialchars($cat['name']) ?> →</a>
+                <?php elseif (isset($cat['totalPages']) && $cat['totalPages'] > 1): // 分页模式 ?>
                     <div class="pagination">
                         <?php if ($cat['page'] > 1): ?>
                             <a href="?tab=category&cid=<?= $cid ?>&page=<?= $cat['page'] - 1 ?>">‹ 上一页</a>
@@ -140,6 +196,7 @@ require_once __DIR__ . '/inc/front_header.php';
                 <?php endif; ?>
             </div>
         <?php endforeach; ?>
+
     <?php elseif ($tab === 'tag'): ?>
         <?php if (!empty($tagData['videos'])): ?>
             <div class="category-section">

@@ -19,14 +19,14 @@ function getTagNamesFromIds($pdo, $tagIdsStr) {
 // ===== 分类导航 =====
 $categories = $pdo->query("SELECT id, name FROM categories WHERE category_type='video' AND status=1 ORDER BY sort, id")->fetchAll();
 
-// ===== 按分类查询视频（每个分类取6个） =====
+// ===== 按分类查询视频（每个分类取5个，为广告留一个位置） =====
 $categoryVideos = [];
 foreach ($categories as $cat) {
     $stmt = $pdo->prepare("SELECT v.id, v.title, v.cover, v.views, v.likes, v.tags, v.actress 
         FROM videos v 
         WHERE v.cid = ? 
         ORDER BY v.show_on_index DESC, v.id DESC 
-        LIMIT 6");
+        LIMIT 5");   // 原来是6，现改为5
     $stmt->execute([$cat['id']]);
     $items = $stmt->fetchAll();
     if ($items) {
@@ -56,7 +56,8 @@ foreach ($themeList as $theme) {
     }
 }
 
-$hotVideos = $pdo->query("SELECT id, title, cover, views FROM videos WHERE is_hot = 1 ORDER BY views DESC LIMIT 6")->fetchAll();
+// 热门视频（取5个，插入一个广告卡片凑成6）
+$hotVideos = $pdo->query("SELECT id, title, cover, views FROM videos WHERE is_hot = 1 ORDER BY views DESC LIMIT 5")->fetchAll();
 $galleries = $pdo->query("SELECT id, title, cover, views FROM galleries ORDER BY id DESC LIMIT 6")->fetchAll();
 $novels = $pdo->query("SELECT id, title, cover, views FROM novel_books ORDER BY id DESC LIMIT 6")->fetchAll();
 
@@ -205,6 +206,13 @@ body { background: #0f0f13; color: #e0e0e0; font-family: -apple-system, BlinkMac
     color: #94a3b8; font-size: 0.7rem; margin-top: 4px;
 }
 
+/* ========== 广告角标 ========== */
+.ad-badge {
+    position: absolute; top: 0.25rem; right: 0.25rem;
+    background: #1e293b; color: #94a3b8; font-size: 0.7rem;
+    padding: 0.1rem 0.4rem; border-radius: 0.3rem;
+}
+
 /* ========== 响应式 ========== */
 @media (max-width: 900px) {
     .video-grid { grid-template-columns: repeat(2, 1fr); }
@@ -222,40 +230,61 @@ body { background: #0f0f13; color: #e0e0e0; font-family: -apple-system, BlinkMac
     <?php endforeach; ?>
 </div>
 
+<!-- ===== 热门推荐（5个视频 + 1个广告） ===== -->
 <?php if (!empty($hotVideos)): ?>
 <div class="theme-section hot">
     <h2>🔥 热门推荐</h2>
     <div class="video-grid">
-        <?php foreach ($hotVideos as $v): ?>
-        <a href="video.php?id=<?= $v["id"] ?>" class="scroll-card">
-            <img src="<?= htmlspecialchars(getAnimeCover($v["cover"], $v["title"])) ?>" alt="">
-            <div class="card-info"><span class="card-title"><?= htmlspecialchars($v["title"]) ?></span></div>
-        </a>
+        <?php foreach ($hotVideos as $index => $v): ?>
+            <?php if ($index === 1): // 第二个位置插入广告 ?>
+            <a href="/vip.php" target="_blank" class="scroll-card" style="position:relative;">
+                <img src="/uploads/ads/native_ad_1.gif" alt="广告" style="width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:0.6rem;">
+                <span class="ad-badge">广告</span>
+                <div class="card-info">
+                    <span class="card-title" style="color:#f59e0b;">🔥 点击解锁独家内容</span>
+                </div>
+            </a>
+            <?php endif; ?>
+            <a href="video.php?id=<?= $v["id"] ?>" class="scroll-card">
+                <img src="<?= htmlspecialchars(getAnimeCover($v["cover"], $v["title"])) ?>" alt="">
+                <div class="card-info"><span class="card-title"><?= htmlspecialchars($v["title"]) ?></span></div>
+            </a>
         <?php endforeach; ?>
     </div>
 </div>
 <?php endif; ?>
 
+<!-- ===== 分类视频（每个分类5个视频 + 1个广告） ===== -->
 <?php foreach ($categoryVideos as $catData): ?>
 <div class="theme-section category">
     <h2>📂 <?= htmlspecialchars($catData["category"]) ?></h2>
     <div class="video-grid">
-        <?php foreach ($catData["videos"] as $v): ?>
-        <a href="video.php?id=<?= $v["id"] ?>" class="scroll-card">
-            <img src="<?= htmlspecialchars(getAnimeCover($v["cover"], $v["title"])) ?>" alt="">
-            <div class="card-info">
-                <?php if (!empty($v["actress"])): ?><span style="color:#f97316;font-size:0.8rem;font-weight:700;"><?= htmlspecialchars($v["actress"]) ?> · </span><?php endif; ?>
-                <span class="card-title"><?= htmlspecialchars($v["title"]) ?></span>
-            </div>
-        </a>
+        <?php foreach ($catData["videos"] as $index => $v): ?>
+            <?php if ($index === 1): ?>
+            <a href="/vip.php" target="_blank" class="scroll-card" style="position:relative;">
+                <img src="/uploads/ads/native_ad_1.gif" alt="广告" style="width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:0.6rem;">
+                <span class="ad-badge">广告</span>
+                <div class="card-info">
+                    <span class="card-title" style="color:#f59e0b;">🔥 点击解锁独家内容</span>
+                </div>
+            </a>
+            <?php endif; ?>
+            <a href="video.php?id=<?= $v["id"] ?>" class="scroll-card">
+                <img src="<?= htmlspecialchars(getAnimeCover($v["cover"], $v["title"])) ?>" alt="">
+                <div class="card-info">
+                    <?php if (!empty($v["actress"])): ?><span style="color:#f97316;font-size:0.8rem;font-weight:700;"><?= htmlspecialchars($v["actress"]) ?> · </span><?php endif; ?>
+                    <span class="card-title"><?= htmlspecialchars($v["title"]) ?></span>
+                </div>
+            </a>
         <?php endforeach; ?>
     </div>
     <div class="load-more">
-        <a href="videos_card.php?tab=category&key=<?= $catData['cid'] ?>">更多 <?= htmlspecialchars($catData['category']) ?> →</a>
+        <a href="videos_card.php?tab=category&cid=<?= $catData['cid'] ?>">更多 <?= htmlspecialchars($catData['category']) ?> →</a>
     </div>
 </div>
 <?php endforeach; ?>
 
+<!-- ===== 主题视频 ===== -->
 <?php foreach ($themeVideos as $themeData): ?>
 <div class="theme-section">
     <h2>🎯 <?= htmlspecialchars($themeData["theme"]) ?></h2>
@@ -273,6 +302,7 @@ body { background: #0f0f13; color: #e0e0e0; font-family: -apple-system, BlinkMac
 </div>
 <?php endforeach; ?>
 
+<!-- ===== 最新图集 ===== -->
 <div class="theme-section">
     <h2>📷 最新图集</h2>
     <div class="video-grid">
@@ -288,6 +318,7 @@ body { background: #0f0f13; color: #e0e0e0; font-family: -apple-system, BlinkMac
     </div>
 </div>
 
+<!-- ===== 热门小说 ===== -->
 <div class="theme-section">
     <h2>📖 热门小说</h2>
     <div class="video-grid">

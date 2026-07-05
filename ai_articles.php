@@ -2,7 +2,7 @@
 /**
  * AI 文章生成器 - 每 30 分钟自动创建一篇娱乐资讯
  * 调用 DeepSeek API，插入 seo_articles 表
- * 定时任务：*/30 * * * * /usr/bin/php /www/wwwroot/av8x.vip/ai_articles.php >> /www/wwwroot/av8x.vip/logs/ai_articles.log 2>&1
+ * 定时任务：*\/30 * * * * /usr/bin/php /www/wwwroot/av8x.vip/ai_articles.php >> /www/wwwroot/av8x.vip/logs/ai_articles.log 2>&1
  */
 
 require_once __DIR__ . '/config.php';
