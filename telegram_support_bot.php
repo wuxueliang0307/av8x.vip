@@ -3,8 +3,8 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 
-$botToken    = '8807185978:AAFbh3duptaVk5CVpD62wzZMxoaO0X210aE';
-$adminChatId = '7772671784';          // 站长 Chat ID
+$botToken    = 'telegram机器人token';
+$adminChatId = '管理员ID';          // 站长 Chat ID
 $logFile     = __DIR__ . '/logs/support_bot.log';
 $dataDir     = __DIR__ . '/data';
 if (!is_dir($dataDir)) mkdir($dataDir, 0755, true);
