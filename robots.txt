@@ -1,3 +1,41 @@
-User-agent: *
+# 允许主流搜索引擎爬虫
+User-agent: Googlebot
 Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: Bingbot
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: Baiduspider
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: Yandexbot
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: Sogou
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: Slurp
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: DuckDuckBot
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: FacebookBot
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+User-agent: AppleBot
+Allow: /
+Sitemap: https://av8x.vip/sitemap.php
+
+# 禁止其他所有爬虫
+User-agent: *
+Disallow: /
 Sitemap: https://av8x.vip/sitemap.php

@@ -1,6 +1,6 @@
 <?php
 header('Content-Type: application/xml; charset=utf-8');
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 $urls = [];
 

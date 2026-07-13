@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
+global $pdo, $conn;
+global $pdo, $conn;
 
 // 每次最多处理的小说数量
 $maxBooks = 5;

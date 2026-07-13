@@ -1,50 +1,59 @@
 <?php
 /**
- * AI 文章生成器 - 每 30 分钟自动创建一篇娱乐资讯
- * 调用 DeepSeek API，插入 seo_articles 表
- * 定时任务：*\/30 * * * * /usr/bin/php /www/wwwroot/av8x.vip/ai_articles.php >> /www/wwwroot/av8x.vip/logs/ai_articles.log 2>&1
+ * AI 多平台故事文案生成器（软植入版）
+ * 定时任务: *\/30 * * * * /usr/bin/php /www/wwwroot/av8x.vip/ai_articles.php
  */
-
 require_once __DIR__ . '/config.php';
+global $pdo;
 
-// ========== 配置 ==========
 $api_key = defined('DEEPSEEK_API_KEY') ? DEEPSEEK_API_KEY : '';
-if (empty($api_key)) {
-    die("❌ DeepSeek API Key 未配置\n");
-}
+if (empty($api_key)) die("❌ DeepSeek API Key 未配置\n");
+
 define('DEEPSEEK_API_URL', 'https://api.deepseek.com/v1/chat/completions');
+define('SITE_DOMAIN', 'https://av8x.vip'); // 你的站点
 
-// ========== 随机话题 ==========
-$topics = [
-    ['cat' => '娱乐八卦', 'kw' => ['明星绯闻', '娱乐圈爆料', '网红八卦', '明星恋情', '艺人私生活']],
-    ['cat' => '影视推荐', 'kw' => ['新片推荐', '热门剧集', '经典电影', '成人影片推荐', '午夜剧场']],
-    ['cat' => '美女写真', 'kw' => ['女神写真', '模特私房', '性感大片', '火辣身材', '绝美颜值']],
-    ['cat' => '两性情感', 'kw' => ['恋爱技巧', '夫妻生活', '约会攻略', '情感故事', '暧昧瞬间']],
-    ['cat' => '社会热点', 'kw' => ['网络热议', '热门话题', '奇闻趣事', '惊人内幕', '劲爆消息']],
+// ========== 平台定义（可自行增删） ==========
+$platforms = [
+    'weibo'      => ['name' => '微博',    'count' => 2, 'style' => '口语化故事分享，带情绪，300字内，结尾用“👇继续看”自然植入链接'],
+    'zhihu'      => ['name' => '知乎',    'count' => 2, 'style' => '第一人称回答体，情节真实，400字内，段中自然说“想了解更多可以去这里”，植入链接'],
+    'tieba'      => ['name' => '百度贴吧','count' => 2, 'style' => '求助/直播口吻，短小悬念，200字内，结尾说“后续我放这了”植入链接'],
+    'toutiao'    => ['name' => '今日头条','count' => 2, 'style' => '新闻故事体，350字内，结尾自然带“查看详情”链接'],
+    'xiaohongshu'=> ['name' => '小红书',  'count' => 2, 'style' => '心情日记体，加emoji，200字内，末尾用“🔗”引导链接'],
+    'douyin'     => ['name' => '抖音文案','count' => 2, 'style' => '口播短文案，150字内，一句话钩子，结尾“👇”带链接'],
+    'kuaishou'   => ['name' => '快手',    'count' => 2, 'style' => '老铁唠嗑风，200字内，中间提一嘴“有好东西看”插入链接'],
+    'soul'       => ['name' => 'Soul',    'count' => 2, 'style' => '瞬间/心情帖，细腻情感，250字内，末尾说“完整故事在”植入链接'],
+    'douban'     => ['name' => '豆瓣',    'count' => 2, 'style' => '日记/小组帖，文艺叙事，300字内，自然提起“可以继续看”插入链接'],
+    'wechat_friend'=> ['name' => '微信朋友圈','count' => 2, 'style' => '深夜感慨，简短走心，120字内，末尾“查看全文”带链接'],
 ];
-
-$topic = $topics[array_rand($topics)];
-$main_kw = $topic['kw'][array_rand($topic['kw'])];
 
 // ========== 构建 Prompt ==========
-$prompts = [
-    "你是成人娱乐网站的编辑。写一篇关于【{$main_kw}】的热点文章。要求：标题用【】括起来，要劲爆吸引眼球，正文800-1200字，像新闻爆料风格。",
-    "以【{$main_kw}】为主题，写一篇让人忍不住点进来的资讯。标题要炸裂，内容要有料，800字以上。",
-    "写一篇关于【{$main_kw}】的娱乐头条。用夸张但吸引人的标题，正文详实有趣，适合成人网站。"
-];
-$prompt = $prompts[array_rand($prompts)];
+$prompt = "你是深夜情感电台主播，专门写普通人爱看的情感故事、成人话题、恋爱小剧场。\n";
+$prompt .= "请为以下平台各生成相应数量的帖子，要求：\n";
+$prompt .= "1. 内容像是网友的真实分享，绝不能出现“广告”“推广”“点击下载”等硬广告词。\n";
+$prompt .= "2. 把推广链接自然植入到情节里，比如“我把后续放这了”“想看的可以去这里”“完整故事戳👇”等，用 [链接] 占位。\n";
+$prompt .= "3. 话题围绕：暧昧、出轨、合租、前任、婚姻、出轨、寂寞、深夜聊天、办公室恋情、姐弟恋等成人情感。\n";
+$prompt .= "4. 语气要真实，带emoji和口语化，让人忍不住想点开。\n\n";
+$total = 0;
+foreach ($platforms as $key => $p) {
+    $c = $p['count'];
+    $prompt .= "【{$p['name']}】生成 {$c} 篇，{$p['style']}。\n";
+    $total += $c;
+}
+$prompt .= "\n输出格式必须严格遵守：\n";
+$prompt .= "平台: [平台名]\n标题: [标题]\n内容: [正文，中间或末尾用 [链接] 占位]\n---\n";
+$prompt .= "（每条之间用“---”分隔，不要额外解释）";
 
+// ========== 调用 DeepSeek ==========
 $data = [
     'model' => 'deepseek-chat',
     'messages' => [
-        ['role' => 'system', 'content' => '你是娱乐资讯高级编辑，擅长写吸引眼球的劲爆文章。'],
+        ['role' => 'system', 'content' => '你是情感故事写手，擅长把推广链接藏在故事里。'],
         ['role' => 'user', 'content' => $prompt]
     ],
-    'temperature' => 0.85,
-    'max_tokens' => 2000
+    'temperature' => 0.95,
+    'max_tokens' => 4000
 ];
 
-// ========== 调用 API ==========
 $ch = curl_init(DEEPSEEK_API_URL);
 curl_setopt_array($ch, [
     CURLOPT_POST => true,
@@ -54,65 +63,60 @@ curl_setopt_array($ch, [
     ],
     CURLOPT_POSTFIELDS => json_encode($data),
     CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT => 90,
+    CURLOPT_TIMEOUT => 120,
 ]);
-
 $res = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
 if ($http_code !== 200 || empty($res)) {
-    $log_msg = date('Y-m-d H:i:s') . " API 请求失败，HTTP {$http_code}\n";
-    file_put_contents(__DIR__ . '/logs/ai_articles_error.log', $log_msg, FILE_APPEND);
-    die("❌ API 请求失败\n");
+    file_put_contents(__DIR__.'/logs/ai_articles_error.log',
+        date('Y-m-d H:i:s')." API请求失败 HTTP{$http_code}\n", FILE_APPEND);
+    die("❌ API请求失败\n");
 }
 
 $result = json_decode($res, true);
-if (!isset($result['choices'][0]['message']['content'])) {
-    $log_msg = date('Y-m-d H:i:s') . " 响应解析错误: {$res}\n";
-    file_put_contents(__DIR__ . '/logs/ai_articles_error.log', $log_msg, FILE_APPEND);
-    die("❌ 响应解析错误\n");
+$content = $result['choices'][0]['message']['content'] ?? '';
+if (empty($content)) die("❌ 返回内容为空\n");
+
+// ========== 解析并入库 ==========
+$blocks = preg_split('/\n---\n/', $content);
+$inserted = 0;
+$now = time();
+
+foreach ($blocks as $block) {
+    $block = trim($block);
+    if (empty($block)) continue;
+
+    preg_match('/平台:\s*(.+)/u', $block, $p);
+    preg_match('/标题:\s*(.+)/u', $block, $t);
+    preg_match('/内容:\s*(.+)/s', $block, $c);
+
+    $platform_name = trim($p[1] ?? '');
+    $title = trim($t[1] ?? '');
+    $body = trim($c[1] ?? '');
+
+    if (empty($platform_name) || empty($title) || empty($body)) continue;
+
+    // 映射平台标识
+    $platform_key = array_search($platform_name, array_column($platforms, 'name'));
+    if ($platform_key === false) $platform_key = strtolower($platform_name);
+
+    $body = str_replace('[链接]', '{{LINK}}', $body);
+
+    // 入库
+    $stmt = $pdo->prepare("INSERT INTO platform_articles (platform, title, content, link, addtime) VALUES (?, ?, ?, '', ?)");
+    $stmt->execute([$platform_key, $title, $body, $now]);
+    $id = $pdo->lastInsertId();
+
+    // 生成真实链接
+    $real_link = SITE_DOMAIN . '/article.php?id=' . $id;
+    $body = str_replace('{{LINK}}', $real_link, $body);
+
+    $upd = $pdo->prepare("UPDATE platform_articles SET content = ?, link = ? WHERE id = ?");
+    $upd->execute([$body, $real_link, $id]);
+
+    $inserted++;
 }
 
-// ========== 解析内容 ==========
-$content = $result['choices'][0]['message']['content'];
-preg_match('/【(.+?)】/', $content, $m);
-$title = $m[1] ?? "{$main_kw}最新爆料";
-$body = trim(preg_replace('/【.+?】/', '', $content));
-
-// ========== 提取关键词 ==========
-$keywords = implode(',', array_unique(array_merge([$main_kw, $topic['cat']], $topic['kw'])));
-
-// ========== 根据话题匹配本地封面 ==========
-$topic_to_dir = [
-    '娱乐八卦' => 'star',
-    '影视推荐' => 'movie',
-    '美女写真' => 'girl',
-    '两性情感' => 'love',
-    '社会热点' => 'hot',
-];
-
-$dir = $topic_to_dir[$topic['cat']] ?? 'hot';
-$coverDir = __DIR__ . '/uploads/article_covers/' . $dir;
-
-$image_url = '/uploads/default_cover.jpg'; // 默认封面
-if (is_dir($coverDir)) {
-    $files = glob($coverDir . '/*.{jpg,jpeg,png,gif,webp}', GLOB_BRACE);
-    if (!empty($files)) {
-        $randFile = basename($files[array_rand($files)]);
-        $image_url = '/uploads/article_covers/' . $dir . '/' . $randFile;
-    }
-}
-
-// ========== 插入数据库 ==========
-// 随机浏览量 (50~2000)
-$views = rand(50, 2000);
-
-// 文章作者/来源伪装
-$sources = ['AV8X资讯', '娱乐周刊', '夜线观察', '娱乐圈爆料', '独家报道'];
-$source = $sources[array_rand($sources)];
-
-$stmt = $pdo->prepare("INSERT INTO seo_articles (title, content, keywords, image_url, source, status, addtime, views) VALUES (?, ?, ?, ?, ?, 1, UNIX_TIMESTAMP(), ?)");
-$stmt->execute([$title, $body, $keywords, $image_url, $source, $views]);
-
-echo date('H:i:s') . " ✅ {$title}\n";
+echo date('H:i:s') . " ✅ 成功生成并入库 {$inserted} 条故事文案\n";

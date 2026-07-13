@@ -1,6 +1,6 @@
 <?php
 $page_title = '创建广告';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 $msg = "";

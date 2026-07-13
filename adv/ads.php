@@ -1,6 +1,6 @@
 <?php
 $page_title = '我的广告';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 // 获取当前广告主的广告

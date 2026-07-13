@@ -1,6 +1,6 @@
 <?php
 $page_title = '消费明细';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 $consumption = $pdo->prepare("SELECT * FROM ad_consumption WHERE advertiser_id = ? ORDER BY id DESC LIMIT 50");

@@ -1,5 +1,3 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
 <?php
 // 人机验证检查
 $current_page = basename($_SERVER['PHP_SELF']);
@@ -21,7 +19,6 @@ if (!in_array($current_page, $skip_verify)) {
     // 如果是爬虫，直接标记为已验证，不再跳转到 verify.php
     if ($is_crawler) {
         $_SESSION["site_verified"] = true;
-        // 如果后续还有其他验证变量，也一并设置
         if (!isset($_SESSION["verified"])) $_SESSION["verified"] = true;
     }
 
@@ -45,16 +42,6 @@ while ($row = $stmt->fetch()) { $settings[$row['key']] = $row['value']; }
 if (!isset($page_title)) $page_title = $settings['site_title'] ?? 'av8x';
 if (!isset($page_description)) $page_description = $settings['site_description'] ?? '2026最新AV视频每日更新·高清图集·热门成人小说·全网资源一站看个够';
 if (!isset($page_keywords)) $page_keywords = $settings['site_keywords'] ?? 'AV视频,高清图集,成人小说,美女写真,在线观看,日本AV,国产视频';
-
-// 生成注册弹窗验证码（如果还没有）
-if (empty($_SESSION['reg_captcha_code'])) {
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    $code = '';
-    for ($i = 0; $i < 6; $i++) {
-        $code .= $chars[random_int(0, strlen($chars) - 1)];
-    }
-    $_SESSION['reg_captcha_code'] = $code;
-}
 ?>
 <html lang="zh-CN">
 <head>
@@ -111,47 +98,57 @@ if (empty($_SESSION['reg_captcha_code'])) {
         .site-logo { height: 40px; width: auto; display: block; }
         @media (max-width: 767px) { .site-logo { height: 30px; } }
 
-        /* ========== 注册弹窗（与 verify.php 风格一致） ========== */
+        /* ========== 注册弹窗（白色卡片，与 register.php 一致） ========== */
         .reg-overlay {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(15,23,42,0.95); display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center;
             z-index: 9999;
         }
         .reg-box {
-            background: rgba(20,25,40,0.98); border-radius: 24px; padding: 36px 28px;
-            border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 30px 80px rgba(0,0,0,0.6);
-            width: 95%; max-width: 420px; text-align: center; color: #fff;
+            background: #ffffff; border-radius: 1rem; padding: 2rem;
+            border: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            width: 95%; max-width: 400px; text-align: center; color: #1f2937;
             position: relative;
         }
         .reg-box .close-btn {
-            position: absolute; top: 14px; right: 18px; color: #64748b; font-size: 22px;
+            position: absolute; top: 10px; right: 14px; color: #9ca3af; font-size: 22px;
             background: none; border: none; cursor: pointer; transition: 0.3s;
         }
-        .reg-box .close-btn:hover { color: #f59e0b; }
-        .reg-box h2 { color: #f59e0b; font-size: 22px; margin-bottom: 6px; }
-        .reg-box .sub { color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
-        .reg-box .sub strong { color: #f59e0b; }
+        .reg-box .close-btn:hover { color: #ef4444; }
+        .reg-box h2 { color: #1f2937; font-size: 22px; margin-bottom: 6px; }
+        .reg-box .sub { color: #6b7280; font-size: 13px; margin-bottom: 20px; }
+        .reg-box .sub strong { color: #2563eb; }
         .reg-box .form-input {
-            width: 100%; padding: 12px 14px; background: rgba(0,0,0,0.5);
-            border: 2px solid #334155; color: #fff; border-radius: 14px;
-            outline: none; font-size: 15px; margin-bottom: 14px; transition: 0.2s;
+            width: 100%; padding: 0.6rem; background: #fff; border: 1px solid #d1d5db;
+            border-radius: 0.5rem; color: #1f2937; font-size: 0.9rem; outline: none;
+            margin-bottom: 1rem; transition: 0.2s;
         }
-        .reg-box .form-input:focus { border-color: #f59e0b; box-shadow: 0 0 20px rgba(245,158,11,0.15); }
-        .reg-box .captcha-row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+        .reg-box .form-input:focus { border-color: #3b82f6; }
+        .reg-box .captcha-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
         .reg-box .captcha-row span {
-            background: rgba(0,0,0,0.4); padding: 10px 14px; border-radius: 14px;
-            font-weight: 900; font-size: 20px; color: #38bdf8; border: 1px dashed rgba(255,255,255,0.15);
-            letter-spacing: 4px; font-family: 'Courier New', monospace; min-width: 90px; text-align: center;
-            cursor: pointer;
+            background: #f3f4f6; padding: 0.5rem 1rem; border-radius: 0.5rem;
+            font-weight: 700; color: #1f2937; cursor: pointer; white-space: nowrap;
         }
         .reg-box .submit-btn {
-            width: 100%; padding: 14px; background: linear-gradient(135deg,#f59e0b,#d97706);
-            color: #000; font-weight: 800; border: none; border-radius: 14px;
-            cursor: pointer; font-size: 17px; transition: 0.2s;
+            width: 100%; padding: 0.6rem 1.2rem; background: #2563eb; color: #fff;
+            border: none; border-radius: 0.5rem; font-weight: 600; cursor: pointer;
+            font-size: 1rem; transition: 0.2s;
         }
-        .reg-box .submit-btn:hover { transform: scale(1.02); }
-        .reg-box .tip-text { margin-top: 16px; font-size: 12px; color: #64748b; }
+        .reg-box .submit-btn:hover { background: #1d4ed8; }
+        .reg-box .tip-text { margin-top: 16px; font-size: 12px; color: #9ca3af; }
         .hidden { display: none !important; }
+        .btn-secondary {
+            background: #6b7280;
+            color: #fff;
+            padding: 0.4rem 0.8rem;
+            border: none;
+            border-radius: 0.3rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-secondary:hover { background: #4b5563; }
+        .btn-secondary:disabled { opacity: 0.6; cursor: not-allowed; }
     </style>
     <script>
 if ('serviceWorker' in navigator) {
@@ -246,7 +243,7 @@ if ('serviceWorker' in navigator) {
 
     <div class="container mx-auto px-4 py-4">
 
-<!-- ========== 注册弹窗 ========== -->
+<!-- ========== 注册弹窗（邮箱/手机二选一） ========== -->
 <div id="regModal" class="reg-overlay hidden">
     <div class="reg-box">
         <button class="close-btn" onclick="closeRegModal()">×</button>
@@ -254,13 +251,33 @@ if ('serviceWorker' in navigator) {
         <p class="sub">注册后<strong>解锁全部资源</strong>，畅享无限制</p>
         <form id="regForm" onsubmit="return submitReg(event)">
             <input type="text" class="form-input" id="reg_username" placeholder="用户名" required>
-            <input type="text" class="form-input" id="reg_mobile" placeholder="手机号码（选填，便于找回）" maxlength="11">
+
+            <!-- 邮箱 -->
+            <input type="email" class="form-input" id="reg_email" placeholder="邮箱地址（与手机二选一）">
+            <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                <input type="text" class="form-input" id="reg_email_code" placeholder="邮箱验证码" style="flex:1; margin-bottom:0;">
+                <button type="button" class="btn-secondary" id="reg_send_email_btn" onclick="sendEmailCodePopup()">获取验证码</button>
+            </div>
+
+            <div style="text-align:center; color:#9ca3af; font-size:0.8rem; margin:-0.5rem 0 0.5rem;">或</div>
+
+            <!-- 手机 -->
+            <input type="text" class="form-input" id="reg_phone" placeholder="手机号码（与邮箱二选一）" maxlength="11">
+            <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+                <input type="text" class="form-input" id="reg_sms_code" placeholder="短信验证码" style="flex:1; margin-bottom:0;">
+                <button type="button" class="btn-secondary" id="reg_send_sms_btn" onclick="sendSmsCodePopup()">获取验证码</button>
+            </div>
+
             <input type="password" class="form-input" id="reg_password" placeholder="密码" required>
             <input type="password" class="form-input" id="reg_repassword" placeholder="确认密码" required>
+
+            <!-- 算术验证码 -->
             <div class="captcha-row">
-                <span id="captcha_display"><?= $_SESSION['reg_captcha_code'] ?></span>
-                <input type="text" class="form-input" id="reg_captcha" placeholder="验证码" required maxlength="6" style="margin-bottom:0;">
+                <span id="captcha_question">0+0=?</span>
+                <input type="hidden" id="captcha_answer">
+                <input type="text" class="form-input" id="reg_captcha" placeholder="答案" required style="margin-bottom:0;">
             </div>
+
             <button type="submit" class="submit-btn">注册并解锁</button>
         </form>
         <p class="tip-text">点击关闭可继续浏览，不强制注册</p>
@@ -268,17 +285,18 @@ if ('serviceWorker' in navigator) {
 </div>
 
 <script>
-// 刷新验证码
-function refreshCaptcha() {
-    fetch('/ajax_captcha.php')
-        .then(res => res.json())
-        .then(data => {
-            document.getElementById('captcha_display').innerText = data.code;
-            window.regCaptchaCode = data.code;
-        });
+// ===== 算术验证码 =====
+function generateMathCaptcha() {
+    let a = Math.floor(Math.random() * 10) + 1;
+    let b = Math.floor(Math.random() * 10) + 1;
+    let answer = a + b;
+    document.getElementById('captcha_question').innerText = a + ' + ' + b + ' = ?';
+    document.getElementById('captcha_answer').value = answer;
 }
-refreshCaptcha();
+generateMathCaptcha();
+document.getElementById('captcha_question').addEventListener('click', generateMathCaptcha);
 
+// ===== 关闭弹窗 =====
 function closeRegModal() {
     document.getElementById('regModal').classList.add('hidden');
     let d = new Date();
@@ -287,6 +305,7 @@ function closeRegModal() {
     document.cookie = "show_reg_popup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
 }
 
+// ===== 是否显示弹窗 =====
 function shouldShowRegPopup() {
     if (document.cookie.indexOf('reg_popup_closed=1') >= 0) return false;
     if (document.cookie.indexOf('show_reg_popup=1') >= 0) return true;
@@ -302,27 +321,135 @@ if (shouldShowRegPopup()) {
     document.cookie = "show_reg_popup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
 }
 
-document.getElementById('captcha_display').addEventListener('click', refreshCaptcha);
+// ===== 发送邮箱验证码 =====
+let emailCountdown = 0;
+let emailTimer = null;
+function sendEmailCodePopup() {
+    const email = document.getElementById('reg_email').value;
+    if (!email || !email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
+        alert('请输入有效的邮箱地址');
+        return;
+    }
+    if (emailCountdown > 0) return;
+    const btn = document.getElementById('reg_send_email_btn');
+    btn.disabled = true;
+    btn.textContent = '发送中...';
+    fetch('/send_email_code.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=' + encodeURIComponent(email)
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message || '验证码已发送，请检查邮箱');
+            emailCountdown = 60;
+            btn.textContent = emailCountdown + 's';
+            emailTimer = setInterval(() => {
+                emailCountdown--;
+                if (emailCountdown <= 0) {
+                    clearInterval(emailTimer);
+                    btn.textContent = '重新获取';
+                    btn.disabled = false;
+                } else {
+                    btn.textContent = emailCountdown + 's';
+                }
+            }, 1000);
+        } else {
+            alert('发送失败：' + (data.error || '未知错误'));
+            btn.disabled = false;
+            btn.textContent = '获取验证码';
+        }
+    })
+    .catch(err => {
+        alert('请求失败，请稍后重试');
+        btn.disabled = false;
+        btn.textContent = '获取验证码';
+    });
+}
 
+// ===== 发送短信验证码 =====
+let smsCountdown = 0;
+let smsTimer = null;
+function sendSmsCodePopup() {
+    const phone = document.getElementById('reg_phone').value;
+    if (!phone || !phone.match(/^1[3-9]\d{9}$/)) {
+        alert('请输入有效的11位手机号码');
+        return;
+    }
+    if (smsCountdown > 0) return;
+    const btn = document.getElementById('reg_send_sms_btn');
+    btn.disabled = true;
+    btn.textContent = '发送中...';
+    fetch('/send_sms_code.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'phone=' + encodeURIComponent(phone)
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message || '验证码已发送到您的手机');
+            smsCountdown = 60;
+            btn.textContent = smsCountdown + 's';
+            smsTimer = setInterval(() => {
+                smsCountdown--;
+                if (smsCountdown <= 0) {
+                    clearInterval(smsTimer);
+                    btn.textContent = '重新获取';
+                    btn.disabled = false;
+                } else {
+                    btn.textContent = smsCountdown + 's';
+                }
+            }, 1000);
+        } else {
+            alert('发送失败：' + (data.error || '未知错误'));
+            btn.disabled = false;
+            btn.textContent = '获取验证码';
+        }
+    })
+    .catch(err => {
+        alert('请求失败，请稍后重试');
+        btn.disabled = false;
+        btn.textContent = '获取验证码';
+    });
+}
+
+// ===== 提交注册 =====
 async function submitReg(e) {
     e.preventDefault();
-    let u = document.getElementById('reg_username').value.trim();
-    let m = document.getElementById('reg_mobile').value.trim();
-    let p = document.getElementById('reg_password').value;
-    let rp = document.getElementById('reg_repassword').value;
-    let c = document.getElementById('reg_captcha').value;
+    let username = document.getElementById('reg_username').value.trim();
+    let email = document.getElementById('reg_email').value.trim();
+    let phone = document.getElementById('reg_phone').value.trim();
+    let password = document.getElementById('reg_password').value;
+    let repassword = document.getElementById('reg_repassword').value;
+    let captcha = document.getElementById('reg_captcha').value.trim();
+    let email_code = document.getElementById('reg_email_code').value.trim();
+    let sms_code = document.getElementById('reg_sms_code').value.trim();
+    let realAnswer = document.getElementById('captcha_answer').value;
 
-    if (p !== rp) { alert('两次密码不一致'); return false; }
-    if (p.length < 6) { alert('密码至少6位'); return false; }
-    if (!window.regCaptchaCode || c.toUpperCase() !== window.regCaptchaCode.toUpperCase()) {
-        alert('验证码错误');
-        refreshCaptcha();
+    // 简单验证
+    if (!username) { alert('请输入用户名'); return false; }
+    if (!email && !phone) { alert('请至少填写邮箱或手机号码'); return false; }
+    if (email && !email_code) { alert('请输入邮箱验证码'); return false; }
+    if (phone && !sms_code) { alert('请输入手机验证码'); return false; }
+    if (password !== repassword) { alert('两次密码不一致'); return false; }
+    if (password.length < 6) { alert('密码至少6位'); return false; }
+    if (parseInt(captcha) !== parseInt(realAnswer)) {
+        alert('算术验证码错误');
+        generateMathCaptcha();
         return false;
     }
 
     let fd = new FormData();
-    fd.append('username', u); fd.append('mobile', m);
-    fd.append('password', p); fd.append('captcha', c);
+    fd.append('username', username);
+    fd.append('email', email);
+    fd.append('phone', phone);
+    fd.append('password', password);
+    fd.append('confirm', repassword);
+    fd.append('captcha', captcha);
+    fd.append('email_code', email_code);
+    fd.append('sms_code', sms_code);
     fd.append('ajax', '1');
 
     try {
@@ -334,9 +461,11 @@ async function submitReg(e) {
             location.reload();
         } else {
             alert('注册失败：' + data.error);
-            refreshCaptcha();
+            generateMathCaptcha();
         }
-    } catch(e) { alert('网络错误'); }
+    } catch(e) {
+        alert('网络错误，请稍后重试');
+    }
     return false;
 }
 </script>

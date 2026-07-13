@@ -1,8 +1,8 @@
 <?php
 session_start();
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-$page_title = '图集 - AVSVA';
+$page_title = '图集 - AV8X';
 require_once __DIR__ . '/inc/front_header.php';
 
 $selectedCid = isset($_GET['cid']) ? intval($_GET['cid']) : 0;
@@ -13,7 +13,7 @@ $perPage = 24; // 每页显示数量
 // 获取所有图集分类（category_type='gallery'）
 $allCategories = $pdo->query("SELECT id, name FROM categories WHERE category_type = 'gallery' ORDER BY sort, id")->fetchAll();
 
-// 获取所有标签分组（按自定义顺序）
+// 获取所有标签分组（按自定义顺序）—— 仅用于筛选，但不再显示在页面上
 $tagGroupsOrder = ['年龄', '职业', '剧情', '吃瓜', '身材', '多人', '姿势', '反应', '服装', '足控', '场景', '特殊', '品牌'];
 $allTagsByGroup = [];
 foreach ($tagGroupsOrder as $groupName) {
@@ -86,39 +86,20 @@ if (!$selectedCid && !$selectedTagId) {
     $filteredGalleries = $dataStmt->fetchAll();
 }
 ?>
-<!-- 顶部：分类导航 + 更多按钮 -->
+<!-- 顶部：分类导航 -->
 <div class="container mx-auto px-4 mb-6">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap gap-3">
-            <?php foreach ($allCategories as $cat): ?>
-            <a href="?cid=<?= $cat['id'] ?>" class="px-4 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-gray-200 text-base font-medium transition <?= ($selectedCid == $cat['id']) ? 'bg-blue-600 text-white' : '' ?>">
-                <?= htmlspecialchars($cat['name']) ?>
-            </a>
-            <?php endforeach; ?>
-        </div>
-        <button id="toggleTagsBtn" class="px-4 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm transition">更多 ▼</button>
+    <div class="flex flex-wrap gap-3">
+        <?php foreach ($allCategories as $cat): ?>
+        <a href="?cid=<?= $cat['id'] ?>" class="px-4 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-gray-200 text-base font-medium transition <?= ($selectedCid == $cat['id']) ? 'bg-blue-600 text-white' : '' ?>">
+            <?= htmlspecialchars($cat['name']) ?>
+        </a>
+        <?php endforeach; ?>
     </div>
     <?php if ($selectedCid || $selectedTagId): ?>
     <div class="text-center mt-3">
         <a href="gallery.php" class="text-sm text-blue-400 hover:underline">清除筛选，显示全部图集</a>
     </div>
     <?php endif; ?>
-</div>
-
-<!-- 标签分组区域（默认隐藏） -->
-<div id="tagsContainer" class="container mx-auto px-4 mb-4 hidden">
-    <?php foreach ($allTagsByGroup as $groupName => $tags): ?>
-    <div class="mb-4">
-        <div class="text-sm font-bold text-gray-400 mb-2"><?= htmlspecialchars($groupName) ?></div>
-        <div class="flex flex-wrap gap-2">
-            <?php foreach ($tags as $tag): ?>
-            <a href="?tag=<?= $tag['id'] ?>" class="px-3 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm transition <?= ($selectedTagId == $tag['id']) ? 'bg-blue-600 text-white' : '' ?>">
-                <?= htmlspecialchars($tag['name']) ?>
-            </a>
-            <?php endforeach; ?>
-        </div>
-    </div>
-    <?php endforeach; ?>
 </div>
 
 <?php if (empty($categoryGalleries) && empty($filteredGalleries)): ?>
@@ -190,21 +171,6 @@ if (!$selectedCid && !$selectedTagId) {
         <?php endif; ?>
     </div>
 <?php endif; ?>
-
-<script>
-    const toggleBtn = document.getElementById('toggleTagsBtn');
-    const tagsContainer = document.getElementById('tagsContainer');
-    toggleBtn.addEventListener('click', function() {
-        const isHidden = tagsContainer.classList.contains('hidden');
-        if (isHidden) {
-            tagsContainer.classList.remove('hidden');
-            toggleBtn.innerHTML = '更多 ▲';
-        } else {
-            tagsContainer.classList.add('hidden');
-            toggleBtn.innerHTML = '更多 ▼';
-        }
-    });
-</script>
 
 <?php require_once __DIR__ . '/inc/popup_ad.php'; ?>
 <?php require_once __DIR__ . '/inc/front_footer.php'; ?>

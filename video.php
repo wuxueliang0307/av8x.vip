@@ -1,10 +1,11 @@
 <?php
 session_start();
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 logVisit();
 
 $user = getCurrentUser();
 $isGuest = !$user || $user['status'] != 1;
+$user_id = $user ? $user['id'] : 0;
 
 $id = intval($_GET['id'] ?? 0);
 $video = $pdo->prepare("SELECT v.*, c.name as cat_name FROM videos v LEFT JOIN categories c ON v.cid = c.id WHERE v.id=?");
@@ -15,6 +16,37 @@ if (!$video) die('视频不存在');
 // 浏览量+1
 $pdo->prepare("UPDATE videos SET views = views + 1 WHERE id = ?")->execute([$id]);
 logVideoView($id);
+
+// ====== 收藏处理（切换收藏状态） ======
+$isFavorited = false;
+if ($user_id) {
+    // 检查是否已收藏
+    $stmt = $pdo->prepare("SELECT id FROM favorites WHERE user_id = ? AND type = 'video' AND target_id = ?");
+    $stmt->execute([$user_id, $id]);
+    $isFavorited = $stmt->fetch() ? true : false;
+
+    // 处理收藏/取消收藏请求
+    if (isset($_GET['fav_action'])) {
+        $action = $_GET['fav_action'];
+        if ($action === 'add') {
+            $stmt = $pdo->prepare("INSERT INTO favorites (user_id, type, target_id, addtime) VALUES (?, 'video', ?, ?)");
+            $stmt->execute([$user_id, $id, time()]);
+            $isFavorited = true;
+        } elseif ($action === 'remove') {
+            $stmt = $pdo->prepare("DELETE FROM favorites WHERE user_id = ? AND type = 'video' AND target_id = ?");
+            $stmt->execute([$user_id, $id]);
+            $isFavorited = false;
+        }
+        // 刷新页面以更新按钮状态（也可以使用 AJAX，这里简单重定向）
+        header("Location: video.php?id=$id");
+        exit;
+    }
+
+    // ====== 记录观看历史 ======
+    // 插入或更新观看记录（更新时间）
+    $stmt = $pdo->prepare("INSERT INTO watch_history (user_id, video_id, addtime) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE addtime = ?");
+    $stmt->execute([$user_id, $id, time(), time()]);
+}
 
 // 标签
 $tagNames = [];
@@ -99,6 +131,8 @@ require_once __DIR__ . '/inc/front_header.php';
 .action-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .action-btn { padding: 6px 12px; border-radius: 20px; font-size: 0.78rem; border: 1px solid #374151; background: #1e293b; color: #cbd5e1; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
 .action-btn:hover { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.action-btn.favorited { background: #dc2626; border-color: #dc2626; color: #fff; }
+.action-btn.favorited:hover { background: #b91c1c; }
 .popup-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; }
 .popup-box { position: relative; max-width: 400px; width: 90%; background: #1f2937; border-radius: 12px; overflow: hidden; }
 .popup-close { position: absolute; top: 8px; right: 14px; font-size: 26px; color: #fff; cursor: pointer; z-index: 10; }
@@ -182,6 +216,17 @@ require_once __DIR__ . '/inc/front_header.php';
                 <?php endforeach; ?>
             </div>
             <div class="action-bar">
+                <!-- 收藏按钮 -->
+                <?php if (!$isGuest): ?>
+                    <?php if ($isFavorited): ?>
+                        <a href="?id=<?= $id ?>&fav_action=remove" class="action-btn favorited" onclick="return confirm('确定取消收藏吗？')">❤️ 已收藏</a>
+                    <?php else: ?>
+                        <a href="?id=<?= $id ?>&fav_action=add" class="action-btn">🤍 收藏</a>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <a href="/login.php" class="action-btn">🔒 登录收藏</a>
+                <?php endif; ?>
+
                 <button class="action-btn" onclick="shareVideo()">📤 分享</button>
                 <button class="action-btn" onclick="copyLink()">🔗 复制</button>
                 <button class="action-btn" onclick="showPromote()">💰 推广</button>

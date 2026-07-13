@@ -1,6 +1,12 @@
 <?php
 $page_title = '仪表盘';
 require __DIR__ . '/header.php';
+
+// 确保 $promoter 和 $pdo 已定义（header.php 应该负责加载）
+if (!isset($promoter) || !isset($pdo)) {
+    die('系统错误：无法获取推广员信息或数据库连接');
+}
+
 $code = $promoter['code'];
 
 // 统计

@@ -1,6 +1,6 @@
 <?php
 $page_title = '充值中心';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 $stmt = $pdo->query("SELECT usdt_address FROM finance_config ORDER BY id DESC LIMIT 1");

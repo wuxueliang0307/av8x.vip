@@ -4,6 +4,8 @@
  * 定时任务：每15分钟执行一次
  */
 require_once __DIR__ . '/config.php';
+global $pdo, $conn;
+global $pdo, $conn;
 
 // ========== 素材库 ==========
 $titleTemplates = [

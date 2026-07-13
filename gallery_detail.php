@@ -1,14 +1,44 @@
 <?php
 $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if (!$id) die('参数错误');
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 logVisit();
+
+// ====== 用户登录状态 ======
+$user = getCurrentUser();
+$isGuest = !$user || $user['status'] != 1;
+$user_id = $user ? $user['id'] : 0;
 
 $stmt = $pdo->prepare("SELECT * FROM galleries WHERE id = ?");
 $stmt->execute([$id]);
 $gallery = $stmt->fetch();
 if (!$gallery) die('相册不存在');
 $pdo->prepare("UPDATE galleries SET views = views + 1 WHERE id = ?")->execute([$id]);
+
+// ====== 收藏处理（切换收藏状态） ======
+$isFavorited = false;
+if ($user_id) {
+    // 检查是否已收藏
+    $stmt = $pdo->prepare("SELECT id FROM favorites WHERE user_id = ? AND type = 'gallery' AND target_id = ?");
+    $stmt->execute([$user_id, $id]);
+    $isFavorited = $stmt->fetch() ? true : false;
+
+    // 处理收藏/取消收藏请求
+    if (isset($_GET['fav_action'])) {
+        $action = $_GET['fav_action'];
+        if ($action === 'add') {
+            $stmt = $pdo->prepare("INSERT INTO favorites (user_id, type, target_id, addtime) VALUES (?, 'gallery', ?, ?)");
+            $stmt->execute([$user_id, $id, time()]);
+            $isFavorited = true;
+        } elseif ($action === 'remove') {
+            $stmt = $pdo->prepare("DELETE FROM favorites WHERE user_id = ? AND type = 'gallery' AND target_id = ?");
+            $stmt->execute([$user_id, $id]);
+            $isFavorited = false;
+        }
+        header("Location: gallery_detail.php?id=$id");
+        exit;
+    }
+}
 
 require_once __DIR__ . '/inc/telegram.php';
 notifyNewVisit(getClientIP(), '', '', '📷图集: ' . $gallery['title']);
@@ -39,13 +69,71 @@ require_once __DIR__ . '/inc/front_header.php';
 ?>
 
 <style>
-/* 原有样式保持不变 */
+/* 原有样式保持不变，新增收藏按钮样式 */
+.gallery-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 0.5rem;
+}
+.gallery-header h1 {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #e5e7eb;
+    margin: 0;
+}
+.gallery-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.action-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    border: 1px solid #374151;
+    background: #1e293b;
+    color: #cbd5e1;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: 0.2s;
+}
+.action-btn:hover {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: #fff;
+}
+.action-btn.favorited {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #fff;
+}
+.action-btn.favorited:hover {
+    background: #b91c1c;
+}
 </style>
 
 <div class="container mx-auto px-4 py-6">
-    <div class="flex items-center justify-between mb-2">
-        <h1 class="text-2xl font-bold" style="color:#e5e7eb;"><?= htmlspecialchars($gallery['title']) ?></h1>
-        <button onclick="shareContent('<?= htmlspecialchars($slogan ?: $gallery['title']) ?>', '<?= htmlspecialchars($shareUrl) ?>')" style="background:#2563eb; color:#fff; border:none; padding:8px 18px; border-radius:8px; cursor:pointer; font-size:0.9rem; white-space:nowrap;">📤 分享</button>
+    <div class="gallery-header">
+        <h1><?= htmlspecialchars($gallery['title']) ?></h1>
+        <div class="gallery-actions">
+            <!-- 收藏按钮 -->
+            <?php if (!$isGuest): ?>
+                <?php if ($isFavorited): ?>
+                    <a href="?id=<?= $id ?>&fav_action=remove" class="action-btn favorited" onclick="return confirm('确定取消收藏吗？')">❤️ 已收藏</a>
+                <?php else: ?>
+                    <a href="?id=<?= $id ?>&fav_action=add" class="action-btn">🤍 收藏</a>
+                <?php endif; ?>
+            <?php else: ?>
+                <a href="/login.php" class="action-btn">🔒 登录收藏</a>
+            <?php endif; ?>
+            <button onclick="shareContent('<?= htmlspecialchars($slogan ?: $gallery['title']) ?>', '<?= htmlspecialchars($shareUrl) ?>')" class="action-btn" style="background:#2563eb; border-color:#2563eb; color:#fff;">📤 分享</button>
+        </div>
     </div>
     <div class="text-gray-400 text-sm mb-6">
         <?= $gallery['views'] ?> 次浏览 · <span style="color:#3b82f6;"><?= date('Y-m-d', $gallery['addtime']) ?></span>
@@ -83,7 +171,20 @@ require_once __DIR__ . '/inc/front_header.php';
 </div>
 
 <script>
-// 原有 JS 保持不变
+// 原有 shareContent 函数保持不变（如果需要）
+function shareContent(title, url) {
+    if (navigator.share) {
+        navigator.share({ title: title, url: url }).catch(function(){});
+    } else {
+        var input = document.createElement('textarea');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        alert('链接已复制，可粘贴分享！');
+    }
+}
 </script>
 
 <?php require_once __DIR__ . '/inc/popup_ad.php'; ?>

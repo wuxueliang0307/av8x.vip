@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 $page_title = '小说列表 - AVSVA';
 require_once __DIR__ . '/inc/front_header.php';
 

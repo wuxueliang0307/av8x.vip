@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (empty($_SESSION['captcha_code'])) {
     $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     $code = '';
-    for ($i = 0; $i < 6; $i++) $code .= $chars[random_int(0, strlen($chars) - 1)];
+    // ⭐ 改为 4 位验证码
+    for ($i = 0; $i < 4; $i++) $code .= $chars[random_int(0, strlen($chars) - 1)];
     $_SESSION['captcha_code'] = $code;
 }
 ?>
@@ -51,7 +52,7 @@ button:hover{transform:scale(1.02)}
 <div class="code"><?=htmlspecialchars($_SESSION['captcha_code'])?></div>
 </div>
 <form method="post">
-<input type="text" name="code" placeholder="输入验证码" autocomplete="off" required autofocus maxlength="6">
+<input type="text" name="code" placeholder="输入验证码" autocomplete="off" required autofocus maxlength="4">
 <button type="submit">验证并继续</button>
 <?php if($error): ?><div class="err"><?=htmlspecialchars($error)?></div><?php endif; ?>
 </form>

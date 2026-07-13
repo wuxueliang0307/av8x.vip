@@ -13,17 +13,38 @@ if (!$link) { header('Location: /'); exit; }
 // 增加点击计数
 $pdo->prepare("UPDATE promo_links SET clicks = clicks + 1 WHERE id = ?")->execute([$link['id']]);
 
-$slogan = $link['slogan'] ?? '';
-$image_url = $link['image_url'] ?? '';
 $promoter_code = '';
 $promoter = $pdo->query("SELECT code FROM promoters WHERE id = " . intval($link['promoter_id']))->fetch();
 if ($promoter) $promoter_code = $promoter['code'];
 
-// 目标链接，带上推广码和广告语（如果有）
-$ref_url = "https://www.av8x.vip/?ref=" . $promoter_code;
-if ($slogan) {
-    $ref_url .= '&slogan=' . urlencode($slogan);
-}
+// ========== 即时记录推广访问 ==========
+$ref = $promoter_code;
+$visitorKey = md5($_SERVER['REMOTE_ADDR'] . ($_SERVER['HTTP_USER_AGENT'] ?? '') . $ref . date('Y-m-d'));
+try {
+    $stmt = $pdo->prepare("SELECT id FROM promoter_visits WHERE visitor_key = ?");
+    $stmt->execute([$visitorKey]);
+    if (!$stmt->fetch()) {
+        $stmt = $pdo->prepare("SELECT id, commission FROM promoters WHERE code = ? AND status = 1");
+        $stmt->execute([$ref]);
+        $p = $stmt->fetch();
+        if ($p) {
+            $commission = 0.10;
+            $pdo->prepare("INSERT INTO promoter_visits (promoter_id, ref_code, visitor_key, ip, user_agent, page, created_at) VALUES (?, ?, ?, ?, ?, 'home', UNIX_TIMESTAMP())")->execute([$p['id'], $ref, $visitorKey, $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_USER_AGENT']]);
+            $pdo->prepare("UPDATE promoters SET total_commission = total_commission + ? WHERE id = ?")->execute([$commission, $p['id']]);
+        }
+    }
+} catch (Exception $e) {}
+
+// 设置推广码 Cookie（跨域到 .av8x.vip 和 .8x8x.baby）
+setcookie('promoter_code', $ref, time() + 86400 * 30, '/', '.av8x.vip');
+setcookie('promoter_code', $ref, time() + 86400 * 30, '/', '.8x8x.baby');
+
+$slogan = $link['slogan'] ?? '';
+$image_url = $link['image_url'] ?? '';
+
+// 目标链接
+$ref_url = "https://www.av8x.vip/?ref=" . $ref;
+if ($slogan) $ref_url .= '&slogan=' . urlencode($slogan);
 
 if ($slogan || $image_url) {
     ?>
@@ -57,6 +78,5 @@ if ($slogan || $image_url) {
     exit;
 }
 
-// 无内容时直接跳转
 header("Location: $ref_url");
 exit;

@@ -1,7 +1,7 @@
 <?php
-$page_title = '小说库 - AVSVA';
+$page_title = '小说库 - AV8X';
 require_once __DIR__ . '/inc/front_header.php';
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
 $selectedCid = isset($_GET['cid']) ? intval($_GET['cid']) : 0;
 $selectedTagId = isset($_GET['tag']) ? intval($_GET['tag']) : 0;

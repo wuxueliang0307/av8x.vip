@@ -1,6 +1,6 @@
 <?php
 $page_title = '数据分析';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 // 获取汇总数据

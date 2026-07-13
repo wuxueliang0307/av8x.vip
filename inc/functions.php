@@ -164,5 +164,53 @@ function logAdClick($adId, $adTitle = '', $adType = '', $position = '', $linkUrl
 }
 
 // ======================================
-// 3. 其他已有函数（如 generateCover、watermark 等，请原样保留）
+// 3. 防爬虫检测（用于 Telegram 通知过滤）
 // ======================================
+
+/**
+ * 判断当前访问是否来自爬虫/机器人
+ * @param string $ip 可选，默认自动获取
+ * @param string $ua 可选，默认自动获取
+ * @return bool
+ */
+function isCrawler($ip = null, $ua = null) {
+    if ($ip === null) $ip = getClientIP();
+    if ($ua === null) $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+
+    // 1. IP 黑名单（数据中心 IP 段，可自行添加）
+    $blockedIPs = [
+        '74.7.241.',    // HostPapa 数据中心
+        '18.211.148.',  // AWS
+        '52.0.0.0/8',   // AWS (部分)
+        '3.0.0.0/8',    // AWS
+        // 可继续添加其他爬虫 IP 段
+    ];
+    foreach ($blockedIPs as $segment) {
+        if (strpos($ip, $segment) === 0) {
+            return true;
+        }
+    }
+
+    // 2. User-Agent 关键字（常见爬虫 UA）
+    $crawlerKeywords = [
+        'bot', 'crawl', 'spider', 'scrape', 'puppeteer', 'headless',
+        'googlebot', 'bingbot', 'slurp', 'duckduckbot', 'baiduspider',
+        'yandexbot', 'facebot', 'ia_archiver', 'python-requests', 'postman',
+        'apache-httpclient', 'java', 'curl', 'wget', 'nutch', 'sogou',
+        'exabot', 'dotbot', 'ai2bot', 'microsoft-url-control', 'adsbot',
+        'facebookexternalhit', 'twitterbot', 'linkedinbot', 'applebot',
+        'perl', 'lwp', 'urllib', 'http-client', 'axios', 'got', 'node-fetch'
+    ];
+    $uaLower = strtolower($ua);
+    foreach ($crawlerKeywords as $keyword) {
+        if (strpos($uaLower, $keyword) !== false) {
+            return true;
+        }
+    }
+
+    // 3. 频率限制（可选，需额外实现）
+    // 此处略，可自行扩展
+
+    return false; // 不是爬虫
+}
+?>

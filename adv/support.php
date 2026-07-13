@@ -1,6 +1,6 @@
 <?php
 $page_title = '联系客服';
-require_once "config.php";
+require_once __DIR__ . "/config.php";
 $advertiser = advertiserAuth();
 
 $msg = ""; $error = "";

@@ -23,26 +23,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$code]);
             $promoter = $stmt->fetch();
 
-            if ($promoter && md5($password) === $promoter['password']) {
-                if (!empty($promoter['google_secret'])) {
-                    // 已绑定 Google 验证器，进入第二步
-                    $_SESSION['promoter_temp'] = [
-                        'id' => $promoter['id'],
-                        'name' => $promoter['name'],
-                        'code' => $promoter['code'],
-                        'commission' => $promoter['commission'],
-                        'google_secret' => $promoter['google_secret']
-                    ];
-                    header('Location: login.php?step=verify');
-                    exit;
+            // 密码验证（兼容 md5 和 password_hash）
+            $passwordValid = false;
+            if ($promoter) {
+                // 如果密码以 $2y$ 开头，说明是 password_hash 加密
+                if (strpos($promoter['password'], '$2y$') === 0) {
+                    $passwordValid = password_verify($password, $promoter['password']);
                 } else {
-                    // 未绑定验证器，直接登录
-                    $_SESSION['promoter_id'] = $promoter['id'];
-                    $_SESSION['promoter_name'] = $promoter['name'];
-                    $_SESSION['promoter_code'] = $promoter['code'];
-                    $_SESSION['promoter_commission'] = $promoter['commission'];
-                    header('Location: index.php');
-                    exit;
+                    // 否则使用 md5（兼容旧数据）
+                    $passwordValid = (md5($password) === $promoter['password']);
+                }
+            }
+
+            if ($promoter && $passwordValid) {
+                // ===== 检查审核状态 =====
+                if ($promoter['review_status'] == 0) {
+                    $error = '⏳ 账号正在审核中，请等待管理员批准。';
+                } elseif ($promoter['review_status'] == 2) {
+                    $error = '❌ 账号已被拒绝，请联系管理员。';
+                } else {
+                    // 审核已通过 (review_status == 1)
+                    if (!empty($promoter['google_secret'])) {
+                        // 已绑定 Google 验证器，进入第二步
+                        $_SESSION['promoter_temp'] = [
+                            'id' => $promoter['id'],
+                            'name' => $promoter['name'],
+                            'code' => $promoter['code'],
+                            'commission' => $promoter['commission'],
+                            'google_secret' => $promoter['google_secret']
+                        ];
+                        header('Location: login.php?step=verify');
+                        exit;
+                    } else {
+                        // 未绑定验证器，直接登录
+                        $_SESSION['promoter_id'] = $promoter['id'];
+                        $_SESSION['promoter_name'] = $promoter['name'];
+                        $_SESSION['promoter_code'] = $promoter['code'];
+                        $_SESSION['promoter_commission'] = $promoter['commission'];
+                        header('Location: index.php');
+                        exit;
+                    }
                 }
             } else {
                 $error = '推广码或密码错误';
@@ -83,7 +103,7 @@ if ($step === 'verify' && !isset($_SESSION['promoter_temp'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $step === 'verify' ? '两步验证' : '推广员登录' ?> - AVSVA</title>
+    <title><?= $step === 'verify' ? '两步验证' : '推广员登录' ?> - AV8X</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { background: #f1f5f9; font-family: -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
@@ -99,6 +119,7 @@ if ($step === 'verify' && !isset($_SESSION['promoter_temp'])) {
         .info { background: #eff6ff; color: #1d4ed8; padding: 10px; border-radius: 8px; margin-bottom: 16px; font-size: 0.85rem; text-align: center; border: 1px solid #bfdbfe; }
         .back-link { display: block; text-align: center; margin-top: 16px; color: #64748b; text-decoration: none; font-size: 0.85rem; }
         .back-link:hover { color: #334155; }
+        .note { margin-top: 12px; font-size: 0.8rem; color: #94a3b8; text-align: center; }
     </style>
 </head>
 <body>
@@ -129,6 +150,7 @@ if ($step === 'verify' && !isset($_SESSION['promoter_temp'])) {
                 </div>
                 <button type="submit" class="btn-login">登 录</button>
             </form>
+            <div class="note">新账号需管理员审核通过后方可登录</div>
             <a href="/" class="back-link">← 返回网站首页</a>
         <?php endif; ?>
     </div>
