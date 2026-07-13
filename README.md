@@ -332,7 +332,7 @@ VIP 支付流程如下：
 项目根目录当前还有 `.user.ini`：
 
 ```ini
-open_basedir=/www/wwwroot/av8x.vip/:/tmp/
+open_basedir=/path/to/your-project/:/tmp/
 ```
 
 如果你更换部署路径，需要同步调整这项限制。
@@ -351,10 +351,10 @@ open_basedir=/www/wwwroot/av8x.vip/:/tmp/
 3. 后台管理员账号
 4. `site_settings` / `finance_config` 等配置数据
 
-如果你没有线上库的导出文件，建议先从现网导出：
+如果你没有线上库的导出文件，建议先从现网导出。以下库名只是占位符示例，请替换成你自己的真实数据库名：
 
 ```bash
-mysqldump -u root -p --routines --triggers --single-transaction av8x_vip > av8x.sql
+mysqldump -u root -p --routines --triggers --single-transaction <your_database_name> > av8x.sql
 ```
 
 ### 6.2 仓库中存在硬编码敏感配置
@@ -379,9 +379,9 @@ mysqldump -u root -p --routines --triggers --single-transaction av8x_vip > av8x.
 ### 7.1 获取代码
 
 ```bash
-cd /www/wwwroot
-git clone <你的仓库地址> av8x.vip
-cd av8x.vip
+cd /path/to/wwwroot
+git clone <你的仓库地址> your-project
+cd your-project
 ```
 
 ### 7.2 安装 PHP 依赖
@@ -401,19 +401,19 @@ composer install
 3. 创建专用数据库用户
 4. 给该用户分配权限
 
-示例：
+示例（以下数据库名、用户名、主机均为占位符）：
 
 ```sql
-CREATE DATABASE av8x_vip DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'av8x_user'@'127.0.0.1' IDENTIFIED BY '请替换为强密码';
-GRANT ALL PRIVILEGES ON av8x_vip.* TO 'av8x_user'@'127.0.0.1';
+CREATE DATABASE your_database_name DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'your_database_user'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password';
+GRANT ALL PRIVILEGES ON your_database_name.* TO 'your_database_user'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
 导入结构与数据：
 
 ```bash
-mysql -u av8x_user -p av8x_vip < av8x.sql
+mysql -u your_database_user -p your_database_name < av8x.sql
 ```
 
 ### 7.4 修改主配置
@@ -460,7 +460,7 @@ chmod -R 775 uploads logs
 将 Web 根目录指向：
 
 ```text
-/www/wwwroot/av8x.vip
+/path/to/your-project
 ```
 
 默认首页建议顺序：
@@ -474,8 +474,8 @@ index.php index.html
 ```nginx
 server {
     listen 80;
-    server_name av8x.vip www.av8x.vip;
-    root /www/wwwroot/av8x.vip;
+    server_name example.com www.example.com;
+    root /path/to/your-project;
     index index.php index.html;
 
     client_max_body_size 100m;
@@ -509,8 +509,8 @@ server {
 
 项目中存在多处写死域名，例如：
 
-- `https://av8x.vip/...`
-- `https://www.av8x.vip/...`
+- `https://example.com/...`
+- `https://www.example.com/...`
 - 推广短域名
 
 本地开发建议在 hosts 中映射一个测试域名，再把这些硬编码值统一替换为测试域名。
@@ -686,13 +686,13 @@ curl "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook?url=https://你的域�
 手动执行：
 
 ```bash
-php /www/wwwroot/av8x.vip/cron_articles.php
+php /path/to/your-project/cron_articles.php
 ```
 
 Crontab 示例（每小时执行一次）：
 
 ```cron
-0 * * * * /usr/bin/php /www/wwwroot/av8x.vip/cron_articles.php >> /www/wwwroot/av8x.vip/logs/cron_articles.log 2>&1
+0 * * * * /usr/bin/php /path/to/your-project/cron_articles.php >> /path/to/your-project/logs/cron_articles.log 2>&1
 ```
 
 ### 10.2 小说抓取/内容脚本
