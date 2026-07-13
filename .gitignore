@@ -30,3 +30,16 @@ composer.lock
 
 # 测试文件（如果不想提交可保留）
 p.php
+
+# 网站配置文件（包含密码）
+config.php
+
+# 错误日志
+error_log
+
+# Composer 依赖（通常不提交）
+vendor/
+composer.lock
+
+# 测试文件（如果不想提交可保留）
+p.php
