@@ -1,7 +1,7 @@
 <?php
 define('DB_HOST', '127.0.0.1');
-define('DB_USER', 'av8x.vip');
-define('DB_PASS', 'av8x.vip');
-define('DB_NAME', 'av8x.vip');
-define('VERIFY_SECRET', 'taiyangtianxia888@gmail.comtaiyangtianxia999@gmail.com');
-define('DEEPSEEK_API_KEY', 'sk-ec437e4005ef4f30bb182dcb536c785c');
+define('DB_USER', '数据库名称');
+define('DB_PASS', '数据库用户名');
+define('DB_NAME', '数据库密码');
+define('VERIFY_SECRET', '验证密钥   自行编辑);
+define('DEEPSEEK_API_KEY', 'AI写作密钥');
